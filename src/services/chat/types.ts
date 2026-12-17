@@ -7,6 +7,7 @@ import type {
   StopDetails,
   StopReason,
   TextCitation,
+  ThinkingEffort,
 } from '../api/types.js'
 
 /**
@@ -25,6 +26,13 @@ export type FileAttachment = {
   isImage: boolean
   /** 具体 MIME；导入时没有原件或无法识别的为空字符串，不影响图片身份。 */
   mimeType: string
+  /**
+   * 文档 OCR 识别出的纯文本。存在时随消息作为文本块发送，不再引用 file_id，
+   * 因此这类附件没有 serverId，也不占用 Files API 存储。
+   */
+  text?: string
+  /** OCR 识别的页数，仅用于展示 */
+  pages?: number
 }
 
 /** 本地消息的分支关系；字段缺省时按线性消息列表处理。 */
@@ -81,6 +89,8 @@ export type AssistantMessage = MessageBranch & {
   model: ChatModel | null
   /** 请求时是否开启深度思考 */
   thinking?: boolean
+  /** 请求时的推理强度；缺省时按 thinking 推断（开→high、关→none） */
+  effort?: ThinkingEffort
   /** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
   search?: boolean
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
@@ -116,6 +126,8 @@ export type Session = {
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
+  /** 临时聊天：只存在内存里，不写入会话列表与本地数据库。 */
+  temporary?: boolean
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */

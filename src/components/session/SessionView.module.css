@@ -16,7 +16,8 @@
 }
 
 .title {
-  max-width: 480px;
+  /* 给右上角的余额胶囊和临时聊天留出位置，避免长标题被盖住 */
+  max-width: min(480px, calc(100% - 250px));
   padding: 8px 12px;
   overflow: hidden;
   white-space: nowrap;
@@ -27,6 +28,82 @@
 
 .withCollapsedSider {
   margin-left: 113px;
+}
+
+/* 临时聊天提示：贴在标题栏下方，离开时整段丢弃 */
+.temporaryBar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  margin: 0 18px 4px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+  font-size: 12px;
+  line-height: 18px;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.temporaryIntro {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  width: min(380px, 82%);
+  translate: -50% -50%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.temporaryIntroIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+}
+
+.temporaryIntroTitle {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.temporaryIntroText {
+  font-size: 12px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.temporaryExit {
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.85;
+
+  &:hover {
+    opacity: 1;
+    text-decoration: underline;
+  }
 }
 
 .inputContainer {

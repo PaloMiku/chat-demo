@@ -1,37 +1,142 @@
-.wrapper {
+/* 胶囊：单行时 34px 控件 + 9px 上下内边距 = 52px，圆角取高度一半 */
+.pill {
   --line-height: 24px;
-  --input-padding-top: 12px;
+  position: relative;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: 100%;
-  cursor: text;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 26px;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
   font-size: 16px;
   line-height: var(--line-height);
-  border-radius: 24px;
-  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
-  background: var(--dsw-specific-input-major);
+  cursor: text;
   overflow: hidden;
+  box-shadow: var(--pill-shadow, none);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+
+  /* 聚焦只把描边加深一档，避免整条输入框变成高饱和的蓝色 */
+  &:focus-within {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
+}
+
+/* 生成中：边框让位给跑马灯，底色交给 beamInner 兜住；外圈用 outline 加一层淡蓝光晕 */
+.pill.streaming {
+  background: transparent;
+  border-color: transparent;
+  outline: 4px solid rgba(57, 100, 254, 0.08);
+  outline-offset: 0;
+}
+
+/*
+ * 蓝色跑马灯：一个比胶囊大的方块带着圆锥渐变匀速旋转，被 overflow 裁成胶囊形状，
+ * 内层再用和输入框同色的底盖住中间，只留下贴边的一圈光。
+ * 渐变下面垫一层极淡的描边色，两道光之间的空档也能看出边界。
+ */
+.beam {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160%;
+  aspect-ratio: 1;
+  background:
+    conic-gradient(
+      from 0deg,
+      transparent 0deg 10deg,
+      var(--dsw-static-blue-300) 45deg,
+      var(--dsw-alias-brand-primary) 60deg,
+      transparent 95deg,
+      transparent 190deg,
+      var(--dsw-static-blue-300) 225deg,
+      var(--dsw-alias-brand-primary) 240deg,
+      transparent 275deg,
+      transparent 360deg
+    ),
+    var(--dsw-alias-border-l2-darkmode-thin);
+  animation: beamSpin 2.8s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.beamInner {
+  position: absolute;
+  inset: 3px;
+  border-radius: 23px;
+  background: var(--dsw-specific-input-major);
+  pointer-events: none;
+}
+
+@keyframes beamSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam {
+    animation: none;
+    transform: translate(-50%, -50%);
+  }
 }
 
 .session {
-  box-shadow:
-    0 4px 10px rgba(0, 0, 0, 0.02),
-    0 2px 4px rgba(0, 0, 0, 0.04);
+  --pill-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 2px 8px 0 rgba(0, 0, 0, 0.03);
+
+  [data-ds-dark-theme] & {
+    --pill-shadow: none;
+  }
 }
 
 .home {
-  box-shadow:
-    0 4px 12px 0 rgba(0, 0, 0, 0.02),
-    0 2px 2px 0 rgba(72, 104, 178, 0.01),
-    0 30px 60px 0 rgba(72, 104, 178, 0.03);
+  --pill-shadow:
+    0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 12px 32px 0 rgba(72, 104, 178, 0.05),
+    0 24px 60px 0 rgba(72, 104, 178, 0.03);
 
   [data-ds-dark-theme] & {
-    box-shadow: none;
+    --pill-shadow: none;
+  }
+}
+
+/* 胶囊内唯一一行：附件 / 输入 / 语音 / 发送 */
+.row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+}
+
+/* 加号按钮给一层浅底，和胶囊内的纯图标按钮区分开 */
+.attach {
+  background-color: var(--dsw-alias-bg-skeleton);
+
+  /* 智能搜索开着时给一层品牌色，不必展开菜单也能看到状态 */
+  &.attachActive {
+    background-color: var(--dsw-alias-button-ghost-active-fill);
+    color: var(--dsw-alias-brand-text);
+  }
+
+  &.attachOpen {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
   }
 }
 
 .attachments {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: flex-end;
   gap: 10px;
@@ -165,7 +270,9 @@
 
 .textareaWrapper {
   position: relative;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 0;
 }
 
 .textarea,
@@ -173,9 +280,9 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: calc(var(--line-height) * 2 + var(--input-padding-top));
+  min-height: var(--line-height);
   margin: 0;
-  padding: var(--input-padding-top) 12px 0 16px;
+  padding: 0;
   border: none;
   font: inherit;
   line-height: inherit;
@@ -187,7 +294,8 @@
 
 .textarea {
   position: absolute;
-  height: 100%;
+  inset: 5px 0;
+  height: auto;
   resize: none;
   outline: none;
   overscroll-behavior: contain;
@@ -206,94 +314,21 @@
   visibility: hidden;
 }
 
-@media not all and (min-width: 440px) {
-  .textarea,
-  .mirror {
-    min-height: calc(var(--line-height) * 1.25 + var(--input-padding-top));
-  }
-}
-
+/* 撑高的隐形副本，超过 8 行后内部滚动 */
 .mirror {
   visibility: hidden;
   pointer-events: none;
-  max-height: 336px;
+  max-height: calc(var(--line-height) * 8);
 }
 
 @media not all and (min-width: 768px) {
-  .wrapper {
+  .pill {
     flex-shrink: 0;
-    max-height: calc(var(--app-viewport-height, 100dvh) - 120px);
+    max-height: calc(var(--app-viewport-height, 100dvh) - 132px);
   }
 
-  .textareaWrapper {
-    min-height: 0;
-  }
-
-  .attachments,
-  .functionRow {
+  .attachments {
     flex-shrink: 0;
-  }
-}
-
-.functionRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 12px;
-}
-
-.toggles {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.collapsedToggles .toggleLabel {
-  display: none;
-}
-
-.toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 18px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background-color: transparent;
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  transition-property: border, background;
-  transition-duration: 0.2s;
-
-  &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  &.selected {
-    background-color: var(--dsw-alias-button-ghost-active-fill);
-    color: var(--dsw-alias-brand-text);
-    border-color: var(--dsw-alias-button-ghost-active-border);
-
-    &:hover {
-      background-color: var(--dsw-alias-button-ghost-active-hover);
-    }
   }
 }
 
@@ -302,7 +337,6 @@
   flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
 }
 
 .sendButton {
@@ -312,7 +346,6 @@
   flex-shrink: 0;
   width: 34px;
   height: 34px;
-  margin-left: 6px;
   padding: 0;
   border: none;
   border-radius: 50%;

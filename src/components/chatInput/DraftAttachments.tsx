@@ -6,6 +6,7 @@ import type { DraftAttachment } from '../../services/chat/drafts.js'
 import { IconCloseFill14, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
+import { openOcrPreview } from '../files/ocrPreviewState.js'
 import { useFileView } from '../files/useFileView.js'
 import styles from './ChatInput.module.css'
 
@@ -51,16 +52,48 @@ const AttachmentItem = ({
   const t = useTranslate()
   const { image, url, link } = useFileView(item.file, item.file.name)
   const task = useUploads((state) => state.tasks[item.id] ?? UPLOADING)
-  const status = task.status
-  const error = task.status === 'error' ? t(task.error.key, task.error.params) : undefined
+  const ocr = item.ocr
+  const status = ocr
+    ? ocr.status === 'done'
+      ? 'done'
+      : ocr.status === 'error'
+        ? 'error'
+        : 'uploading'
+    : task.status
+  const error = ocr
+    ? ocr.error && t(ocr.error.key, ocr.error.params)
+    : task.status === 'error'
+      ? t(task.error.key, task.error.params)
+      : undefined
   // 过大、格式不支持等重试无效的失败只提示原因，需删除后再发送
-  const retry = task.status === 'error' && task.retryable ? onRetry : undefined
+  const retry =
+    ocr?.status === 'error'
+      ? ocr.retryable
+        ? onRetry
+        : undefined
+      : task.status === 'error' && task.retryable
+        ? onRetry
+        : undefined
+  const note = ocr
+    ? ocr.status === 'done'
+      ? [t('ocrPages', { count: ocr.pages ?? 0 }), ocr.truncated ? t('ocrTruncated') : '']
+          .filter(Boolean)
+          .join(' · ')
+      : ocr.status === 'processing'
+        ? t('ocrProcessing')
+        : undefined
+    : undefined
+  const open =
+    ocr?.status === 'done' && ocr.text
+      ? () => openOcrPreview({ name: item.file.name, text: ocr.text ?? '', pages: ocr.pages })
+      : undefined
   const failed = status === 'error'
   const retryLabel = t('uploadRetry', { message: error ?? t('uploadFileStatusFailed') })
   // 「上传失败」只显示重试图标，其余原因写在图片上：可重试时在图标下方，不可重试时贴底
   const showReason = failed && error !== undefined && error !== t('uploadFileStatusFailed')
   const preview = url ? <img src={url} alt={item.file.name} /> : null
-  return image && url !== null ? (
+  // OCR 文档统一用文件卡片展示页数与识别状态，即使原件是图片也不显示缩略图
+  return !ocr && image && url !== null ? (
     <div
       className={clsx(styles.attachment, failed && styles.attachmentFailed)}
       title={error ?? item.file.name}
@@ -96,8 +129,10 @@ const AttachmentItem = ({
       status={status}
       link={link}
       error={error}
+      note={note}
       onRetry={retry}
       onRemove={onRemove}
+      onOpen={open}
     />
   )
 }

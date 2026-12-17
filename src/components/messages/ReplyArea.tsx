@@ -8,9 +8,9 @@ import {
   IconChevronRightOutline14,
   IconCheckedOutline14,
   IconCloseFill14,
+  IconGlobeLanguageOutline14,
   IconLinkOutline16,
   IconRightUpOutline14,
-  IconSearchOutline16,
   IconSearchWarningOutline16,
   IconThinkOutline16,
 } from '../base/icons.js'
@@ -252,13 +252,33 @@ const SearchRow = ({
       )}
       onClick={clickable ? () => toggleSearchPanel(panelEntry, step.results) : undefined}
     >
-      <span className={styles.rowIcon}>
-        {failed ? <IconSearchWarningOutline16 /> : <IconSearchOutline16 />}
+      <span className={clsx(styles.rowIcon, !failed && styles.globe)}>
+        {failed ? (
+          <IconSearchWarningOutline16 />
+        ) : (
+          <>
+            <IconGlobeLanguageOutline14 />
+            <SearchProgressRing done={!wip} />
+          </>
+        )}
       </span>
-      {body}
+      <span className={clsx(styles.body, wip && styles.shimmer)}>{body}</span>
+      {clickable ? (
+        <span className={styles.rowChevron}>
+          <IconChevronRightOutline14 />
+        </span>
+      ) : null}
     </div>
   )
 }
+
+/** 地球外面的进度环：搜索中转圈，结束后补成一整圈 */
+const SearchProgressRing = ({ done }: { done: boolean }) => (
+  <svg className={styles.ring} viewBox="0 0 20 20" aria-hidden>
+    <circle className={styles.ringTrack} cx="10" cy="10" r="9" />
+    <circle className={clsx(styles.ringBar, done && styles.ringDone)} cx="10" cy="10" r="9" />
+  </svg>
+)
 
 /** 工具行外壳：左侧图标，右侧可换行的内容 */
 const ToolRow = ({

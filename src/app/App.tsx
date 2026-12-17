@@ -24,6 +24,10 @@ import { stopReadAloud } from '../services/speech/readAloud.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
+import { TopActions } from '../components/topbar/TopActions.js'
+import { OcrPreviewDialog } from '../components/files/OcrPreviewDialog.js'
+import { refreshAccountProfile, syncAccountFromStorage, useAccount } from '../services/account.js'
+import { refreshBalance } from '../services/balance.js'
 import styles from './App.module.css'
 
 export const App = () => {
@@ -49,12 +53,61 @@ export const App = () => {
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
   const activeId = useChatStore((state) => state.activeId)
+  const accountToken = useAccount((state) => state.token)
+  const apiKey = useSettings((state) => state.apiKey)
 
   usePreventPageScroll(isMobile)
 
   useEffect(() => {
     document.documentElement.lang = locale
   }, [locale])
+
+  // 账号授权在弹窗里完成，主窗口通过 storage / message 事件同步登录态
+  useEffect(() => {
+    const sync = () => {
+      syncAccountFromStorage()
+      void refreshBalance(true)
+    }
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.origin === location.origin &&
+        (event.data as { type?: string } | null)?.type === 'chat-demo:account'
+      ) {
+        sync()
+      }
+    }
+    window.addEventListener('storage', sync)
+    window.addEventListener('chat-demo:account-changed', sync)
+    window.addEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('chat-demo:account-changed', sync)
+      window.removeEventListener('message', onMessage)
+    }
+  }, [])
+
+  // 登录方式或 API Key 变化时立刻刷新余额
+  useEffect(() => {
+    void refreshBalance(true)
+    if (accountToken) {
+      void refreshAccountProfile()
+    }
+  }, [accountToken, apiKey])
+
+  // 回到页面时补一次余额（内部有 60 秒节流）
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshBalance()
+      }
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
 
   // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
@@ -78,6 +131,7 @@ export const App = () => {
       <div ref={frameRef} className={styles.frame}>
         {isMobile ? <MobileSider /> : siderCollapsed ? null : <Sider />}
         <main className={styles.main}>
+          <TopActions />
           {saveError ? (
             <div className={styles.saveError} role="alert">
               <span>{t('sessionSaveFailed')}</span>
@@ -133,6 +187,7 @@ export const App = () => {
         <SearchPanel />
       </div>
       <SettingsDialog />
+      <OcrPreviewDialog />
       <Toast />
     </>
   )

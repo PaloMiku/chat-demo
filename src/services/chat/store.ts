@@ -12,6 +12,8 @@ import {
   useUploads,
 } from '../attachments.js'
 import { useSettings } from '../settings.js'
+import { getCredential, type Credential } from '../credential.js'
+import { refreshBalance } from '../balance.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -39,10 +41,17 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
+/** 未记录请求配置的旧回复按默认模型处理；新回复使用设置里选中的模型 */
+const DEFAULT_MODEL: ChatModel = 'deepseek-flash'
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
+/** 自定义提示词拼在身份说明之后；空白时不额外拼接，保持与其他请求完全一致 */
+const buildSystemPrompt = () => {
+  const custom = useSettings.getState().customInstructions.trim()
+  return custom
+    ? `${SYSTEM_PROMPT}\n\n以下是用户自定义的指令，请在回答中遵循：\n${custom}`
+    : SYSTEM_PROMPT
+}
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
 /** 安全审核固定开启，所有请求都走扩展模式 */
@@ -188,7 +197,8 @@ const updateReply = (sessionId: string, reply: AssistantMessage) =>
 
 const persist = (sessionId: string) => {
   const session = getSession(sessionId)
-  if (session) {
+  // 临时聊天不落盘：刷新即消失，也不进入历史记录。
+  if (session && !session.temporary) {
     unsavedSessions.add(sessionId)
     if (deletingSessions.has(sessionId)) {
       return
@@ -260,15 +270,16 @@ export const bindChatPersistence = () => {
   }
 }
 
-/** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
+/** 按当前开关创建回复：模型、推理强度、智能搜索都取自设置。 */
 const createReply = (): AssistantMessage => {
-  const { thinking, search } = useSettings.getState()
+  const { effort, search, model } = useSettings.getState()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
-    thinking,
+    model,
+    thinking: effort !== 'none',
+    effort,
     search,
     prefix: true,
     status: 'pending',
@@ -447,15 +458,70 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
   }
 }
 
+/** 当前正在进行的临时聊天；离开它时整段丢弃，和 ChatGPT 的临时聊天一致。 */
+const findTemporaryId = () => {
+  const { sessionCache } = get()
+  return Object.keys(sessionCache).find((id) => sessionCache[id]?.temporary)
+}
+
+const discardTemporary = () => {
+  const id = findTemporaryId()
+  if (id === undefined) {
+    return
+  }
+  getStreamController(id)?.abort()
+  sessionAccess.delete(id)
+  unsavedSessions.delete(id)
+  pendingFiles.delete(id)
+  clearDraft(id)
+  set((state) => ({
+    sessionCache: Object.fromEntries(
+      Object.entries(state.sessionCache).filter(([key]) => key !== id)
+    ),
+    sessionLoadErrors: Object.fromEntries(
+      Object.entries(state.sessionLoadErrors).filter(([key]) => key !== id)
+    ),
+    sessionSaveErrors: Object.fromEntries(
+      Object.entries(state.sessionSaveErrors).filter(([key]) => key !== id)
+    ),
+    activeId: state.activeId === id ? null : state.activeId,
+  }))
+}
+
 export const newChat = () => {
   if (!get().importingHistory) {
+    discardTemporary()
     set({ activeId: null })
     trimSessionCache()
   }
 }
 
+/** 开启一段不写入历史记录的临时聊天；再次点击会换一段全新的。 */
+export const newTemporaryChat = () => {
+  if (get().importingHistory) {
+    return
+  }
+  discardTemporary()
+  const now = Date.now()
+  const session: Session = {
+    id: createId(),
+    title: '',
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+    rootMessageId: null,
+    temporary: true,
+  }
+  touchSession(session.id)
+  set((state) => ({
+    sessionCache: { ...state.sessionCache, [session.id]: session },
+    activeId: session.id,
+  }))
+}
+
 export const selectSession = (id: string) => {
   if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
+    discardTemporary()
     touchSession(id)
     set({ activeId: id })
     void ensureSessionLoaded(id)
@@ -595,7 +661,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     id: createId(),
     role: 'user',
     content: text,
-    files: files.map(({ id, serverId, name, size, isImage, mimeType }) => ({
+    files: files.map(({ id, serverId, name, size, isImage, mimeType, text, pages }) => ({
       id,
       serverId,
       // 草稿附件已上传成功，每张图片都在上传前检查过长边，超限的已缩小。
@@ -604,6 +670,9 @@ export const sendMessage = (targetSessionId: string | null) => {
       size,
       isImage,
       mimeType,
+      // OCR 文档没有 file_id，识别文本随消息保存并进入后续请求
+      ...(text === undefined ? {} : { text }),
+      ...(pages === undefined ? {} : { pages }),
     })),
     createdAt: now,
   }
@@ -612,11 +681,10 @@ export const sendMessage = (targetSessionId: string | null) => {
     ...appendBranch(session, history.at(-1)?.id ?? null, [question, reply]),
     updatedAt: now,
   }))
-  if (files.length > 0) {
-    pendingFiles.set(sessionId, [
-      ...(pendingFiles.get(sessionId) ?? []),
-      ...files.map(({ id, blob }) => ({ id, blob })),
-    ])
+  // OCR 文档没有原件需要留存，只有走 Files API 的附件才记录待保存的原件
+  const originals = files.flatMap((file) => (file.blob ? [{ id: file.id, blob: file.blob }] : []))
+  if (originals.length > 0) {
+    pendingFiles.set(sessionId, [...(pendingFiles.get(sessionId) ?? []), ...originals])
   }
   persist(sessionId)
   clearSentDraft(targetSessionId)
@@ -714,12 +782,13 @@ export const continueReply = (sessionId: string, messageId: string) => {
   ) {
     return
   }
-  const { thinking, search } = useSettings.getState()
+  const { effort, search } = useSettings.getState()
   const reply: AssistantMessage = {
     ...previous,
     // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
-    thinking: previous.thinking ?? thinking,
+    model: previous.model ?? DEFAULT_MODEL,
+    thinking: previous.thinking ?? effort !== 'none',
+    effort: previous.effort ?? effort,
     search: previous.search ?? search,
     status: 'pending',
     stopReason: undefined,
@@ -791,7 +860,14 @@ const saveServerIds = (sessionId: string, serverIds: ReadonlyMap<string, string 
  * 附件的服务端 id：已有直接用；正在上传的等待同一任务；否则读取本地原件补传。
  * 本地也没有原件（导入的文档附件只有元数据）时返回 null，该附件只展示、不进入请求。
  */
-const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<string | null> => {
+const ensureServerId = async (
+  credential: Credential,
+  file: FileAttachment
+): Promise<string | null> => {
+  // OCR 文档只用识别文本，不需要 file_id
+  if (file.text) {
+    return null
+  }
   if (file.serverId) {
     return file.serverId
   }
@@ -803,7 +879,7 @@ const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<str
   if (!blob) {
     return null
   }
-  return uploadAttachment(apiKey, file.id, blob, file.name, file.isImage)
+  return uploadAttachment(credential, file.id, blob, file.name, file.isImage)
 }
 
 /** 用会话里的最新消息替换请求快照：重传前会重置附件的 serverId，快照必须跟着更新 */
@@ -833,7 +909,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
   // 否则快照里仍是旧 id，补传会直接复用它。
   request = refreshRequest(sessionId, request)
-  const apiKey = useSettings.getState().apiKey ?? ''
+  const credential = getCredential() ?? { kind: 'apiKey' as const, token: '' }
   const serverIds = new Map<string, string>()
   // 停止生成立即生效；上传本身不取消（输入框与其他消息可能共用同一任务），完成后照常写回 serverId
   const aborted = new Promise<never>((_, reject) => {
@@ -851,7 +927,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   }
   const uploads = Promise.allSettled(
     request.question.files.map(async (file) => {
-      const serverId = await ensureServerId(apiKey, file)
+      const serverId = await ensureServerId(credential, file)
       if (serverId && serverId !== file.serverId) {
         serverIds.set(file.id, serverId)
       }
@@ -879,7 +955,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   for (const file of pending.values()) {
     throwIfAborted(signal)
     try {
-      const serverId = await Promise.race([ensureServerId(apiKey, file), aborted])
+      const serverId = await Promise.race([ensureServerId(credential, file), aborted])
       if (serverId) {
         serverIds.set(file.id, serverId)
         saveServerIds(sessionId, new Map([[file.id, serverId]]))
@@ -986,7 +1062,8 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  if (!getSession(sessionId)?.title) {
+  // 临时聊天不需要生成标题，也不应把标题写回任何列表。
+  if (!getSession(sessionId)?.title && !getSession(sessionId)?.temporary) {
     titleRequests.add(controller)
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
@@ -1022,12 +1099,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           latestReminder
         )
         const events = streamMessage(
-          useSettings.getState().apiKey ?? '',
+          getCredential() ?? { kind: 'apiKey', token: '' },
           {
-            model: initial.model ?? MODEL,
-            system: SYSTEM_PROMPT,
+            model: initial.model ?? DEFAULT_MODEL,
+            system: buildSystemPrompt(),
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            output_config: { effort: initial.effort ?? (initial.thinking ? 'high' : 'none') },
             safety_check: SAFETY_CHECK,
             tools: serverTools(initial.search ?? false),
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
@@ -1115,5 +1193,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       ),
     }))
     persist(sessionId)
+    // 一轮对话结束后余额会变化，稍等平台入账再刷新
+    setTimeout(() => void refreshBalance(), 1500)
   }
 }

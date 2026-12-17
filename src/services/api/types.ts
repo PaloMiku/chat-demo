@@ -6,6 +6,12 @@
 
 export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
 
+/**
+ * 推理强度，对应 output_config.effort。
+ * none 关闭思考，low / high / max 逐级加强；minimal、medium、xhigh、ultra 等服务端别名被映射到这三档。
+ */
+export type ThinkingEffort = 'none' | 'low' | 'high' | 'max'
+
 // ---------- 响应：内容块 ----------
 
 /** 正文引用：服务端把模型的引用标记还原为来源，挂在对应文本块上 */
@@ -176,7 +182,10 @@ export type CreateMessageRequest = {
   model: ChatModel
   system: string
   messages: MessageParam[]
+  /** 显式设置时优先决定是否开启思考 */
   thinking: { type: 'enabled' | 'disabled' }
+  /** 推理强度；thinking.type 决定开关，effort 决定档位 */
+  output_config: { effort: ThinkingEffort }
   tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
   safety_check: { level: 'high' }
   title?: { enabled: boolean }

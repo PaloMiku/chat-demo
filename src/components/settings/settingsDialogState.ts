@@ -1,8 +1,8 @@
 import { create } from 'zustand'
-import { useSettings } from '../../services/settings.js'
+import { hasCredential } from '../../services/credential.js'
 
-/** 设置弹窗的分组：通用设置 / 数据管理 */
-export type SettingsSection = 'general' | 'data'
+/** 设置弹窗的分组：账户与额度 / 通用设置 / 数据管理 */
+export type SettingsSection = 'account' | 'general' | 'data'
 
 /** 设置弹窗：侧边栏底部、没有 API Key 时的操作与 401 提示都可以打开；section 为打开时选中的分组 */
 export const useSettingsDialog = create(() => ({
@@ -15,11 +15,11 @@ export const openSettings = (section: SettingsSection) =>
 
 export const closeSettings = () => useSettingsDialog.setState({ open: false })
 
-/** 没有 API Key 时打开设置并选中 API Key 所在的「数据管理」，返回是否已有 Key */
+/** 没有可用凭据时打开设置并选中登录与 API Key 所在的「账户」，返回是否已登录 */
 export const ensureApiKey = () => {
-  if (useSettings.getState().apiKey) {
+  if (hasCredential()) {
     return true
   }
-  openSettings('data')
+  openSettings('account')
   return false
 }

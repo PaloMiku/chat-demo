@@ -16,16 +16,22 @@ export const FileCard = ({
   size,
   status = 'done',
   error,
+  note,
   onRetry,
   onRemove,
+  onOpen,
   link,
 }: {
   name: string
   size: number
   status?: 'uploading' | 'done' | 'error'
   error?: string
+  /** 覆盖默认的「扩展名 大小」，用于识别中、OCR 页数等状态 */
+  note?: string
   onRetry?: () => void
   onRemove?: () => void
+  /** 打开附件内容（OCR 识别结果等） */
+  onOpen?: () => void
   link?: AnchorHTMLAttributes<HTMLAnchorElement>
 }) => {
   const t = useTranslate()
@@ -42,16 +48,32 @@ export const FileCard = ({
     }
     description = error ?? t('uploadFileStatusFailed')
   }
+  if (note) {
+    description = note
+  }
   const onClick = status === 'error' ? onRetry : undefined
   const fileLink = status === 'done' ? link : undefined
+  const open = status === 'done' ? onOpen : undefined
   return (
     <div
       className={clsx(
         styles.card,
         onRemove && styles.editable,
         status === 'error' && (onRemove || onRetry) && styles.failed,
-        (onClick || fileLink) && styles.clickable
+        (onClick || fileLink || open) && styles.clickable
       )}
+      role={open ? 'button' : undefined}
+      tabIndex={open ? 0 : undefined}
+      onKeyDown={
+        open
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                open()
+              }
+            }
+          : undefined
+      }
       title={
         status === 'error'
           ? onRetry
@@ -59,7 +81,7 @@ export const FileCard = ({
             : description
           : name
       }
-      onClick={onClick}
+      onClick={onClick ?? open}
     >
       <div className={clsx(styles.icon, status === 'error' && onRetry && styles.retry)}>{icon}</div>
       <div className={styles.content}>

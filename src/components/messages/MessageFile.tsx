@@ -6,6 +6,7 @@ import type { FileAttachment } from '../../services/chat/types.js'
 import { IconPhotoErrorFill20, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
+import { openOcrPreview } from '../files/ocrPreviewState.js'
 import { useFileView } from '../files/useFileView.js'
 import styles from './MessageFile.module.css'
 
@@ -43,6 +44,18 @@ export const MessageFile = ({
   const errorText = failed ? t(upload.error.key, upload.error.params) : undefined
 
   const retry = retryable ? onRetry : null
+
+  // OCR 文档：正文已随消息发送，卡片只展示页数，点开可复核识别结果
+  if (file.text) {
+    return (
+      <FileCard
+        name={file.name}
+        size={file.size}
+        note={t('ocrPages', { count: file.pages ?? 0 })}
+        onOpen={() => openOcrPreview({ name: file.name, text: file.text ?? '', pages: file.pages })}
+      />
+    )
+  }
 
   if (image && url !== null) {
     const preview = url ? (

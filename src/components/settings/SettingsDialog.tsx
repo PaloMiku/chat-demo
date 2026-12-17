@@ -9,6 +9,7 @@ import {
   IconLoadingOutline16,
   IconSettingsOutline16,
   IconUploadOutline14,
+  IconUserOutline16,
 } from '../base/icons.js'
 import {
   BackupError,
@@ -16,7 +17,6 @@ import {
   exportHistory,
   importHistory,
 } from '../../services/chat/backup.js'
-import { useIsMobile } from '../../app/viewport.js'
 import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
@@ -33,7 +33,9 @@ import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
-import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
+import { useApiKeyEditor } from './ApiKeyField.js'
+import { AccountPanel } from './AccountPanel.js'
+import { CustomPromptSetting } from './CustomPromptSetting.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
@@ -49,6 +51,11 @@ export const SettingsDialog = () => {
 
 const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [
   {
+    value: 'account',
+    label: 'settingDialogAsideAccountOptionLabel',
+    icon: <IconUserOutline16 />,
+  },
+  {
     value: 'general',
     label: 'settingDialogAsideGeneralOptionLabel',
     icon: <IconSettingsOutline16 />,
@@ -62,7 +69,6 @@ const SettingsContent = ({
   historyImport: ReturnType<typeof useHistoryImport>
 }) => {
   const t = useTranslate()
-  const isMobile = useIsMobile()
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
   // 切换分组不丢失正在输入的 API Key
@@ -100,16 +106,18 @@ const SettingsContent = ({
           ))}
         </div>
         <div role="tabpanel" className={styles.content}>
-          {section === 'general' ? (
+          {section === 'account' ? (
+            <AccountPanel apiKeyEditor={apiKeyEditor} />
+          ) : section === 'general' ? (
             <>
               <ThemeSetting />
               <LocaleSetting />
+              <CustomPromptSetting />
               <TtsVoiceSetting />
               <LocationSetting />
             </>
           ) : (
             <>
-              <ApiKeyField editor={apiKeyEditor} />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -127,7 +135,6 @@ const SettingsContent = ({
                   </Button>
                 }
               />
-              {isMobile ? <ApiKeyConfirm editor={apiKeyEditor} /> : null}
             </>
           )}
         </div>
@@ -305,6 +312,7 @@ const TtsVoiceSetting = () => {
     <SettingCell
       label={t('settingsTtsVoice')}
       status={null}
+      className={styles.afterPrompt}
       action={
         <Select
           ariaLabel={t('settingsTtsVoice')}

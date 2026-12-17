@@ -80,13 +80,35 @@ export const createConfig = ({
       scriptLoading: 'defer',
       meta: { 'application-version': version },
     }),
-    new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
+    new rspack.DefinePlugin({
+      __API_ORIGIN__: JSON.stringify(apiOrigin),
+      // 账号授权需要平台接口代理；静态构建没有代理，留空表示只支持 API Key。
+      __ACCOUNT_ORIGIN__: JSON.stringify(dev ? '/__deepseek_account' : ''),
+    }),
     new rspack.CopyRspackPlugin({
       patterns: [{ from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' }],
     }),
   ],
   performance: { hints: false },
-  devServer: { port: 8090, ...devServer },
+  devServer: {
+    port: 8090,
+    // /oauth/callback 由前端路由接管，需要回退到 index.html
+    historyApiFallback: true,
+    proxy: [
+      {
+        context: ['/__deepseek_account'],
+        target: 'https://platform.deepseek.com',
+        changeOrigin: true,
+        pathRewrite: { '^/__deepseek_account': '' },
+        // 平台按来源校验请求，代理时补回官方来源头
+        headers: {
+          Origin: 'https://platform.deepseek.com',
+          Referer: 'https://platform.deepseek.com/',
+        },
+      },
+    ],
+    ...devServer,
+  },
 })
 
 // eslint-disable-next-line import/no-default-export

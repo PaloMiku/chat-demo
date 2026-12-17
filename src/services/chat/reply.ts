@@ -17,19 +17,26 @@ import type {
 
 /**
  * 文件按 Files API 的 file_id（附件的 serverId）引用：图片用 image 块，其余用 document 块。
+ * OCR 识别出的文档没有 file_id，直接把识别文本作为文本块带上，并标明文件名与页数。
  * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
  */
-const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
-  files.flatMap(({ serverId, isImage }) =>
-    serverId
+const toFileBlocks = (files: FileAttachment[]): (FileBlockParam | TextBlockParam)[] =>
+  files.flatMap(({ serverId, isImage, name, pages, text }): (FileBlockParam | TextBlockParam)[] => {
+    if (text) {
+      const meta = pages && pages > 0 ? `${pages} ${pages > 1 ? 'pages' : 'page'}` : 'OCR'
+      return [
+        { type: 'text' as const, text: `[Document: ${name} · ${meta} · OCR text]\n\n${text}` },
+      ]
+    }
+    return serverId
       ? [
           {
             type: isImage ? 'image' : 'document',
             source: { type: 'file', file_id: serverId },
-          },
+          } as FileBlockParam,
         ]
       : []
-  )
+  })
 
 const toReplyBlock = (block: OutputBlockStart, now: number): ReplyBlock | null => {
   switch (block.type) {
@@ -185,8 +192,7 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
     return false
   }
   return (
-    reply.status === 'stopped' ||
-    (reply.status === 'done' && reply.stopReason === 'max_tokens')
+    reply.status === 'stopped' || (reply.status === 'done' && reply.stopReason === 'max_tokens')
   )
 }
 

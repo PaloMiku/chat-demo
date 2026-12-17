@@ -40,7 +40,9 @@
   width: 16px;
   height: 16px;
   margin-left: -4px;
-  transition: box-shadow 0.2s;
+  transition:
+    margin-left 0.2s ease,
+    box-shadow 0.2s;
   box-shadow:
     0 0 0 1px var(--search-row-site-logo-color, var(--dsw-alias-bg-base)),
     0 0 0 1px var(--dsw-alias-bg-base);
@@ -48,4 +50,9 @@
   &:first-of-type {
     margin-left: 0;
   }
+}
+
+/* 悬停时图标散开，露出全部来源 */
+.group:hover .thumbnail:not(:first-of-type) {
+  margin-left: 2px;
 }

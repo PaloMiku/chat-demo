@@ -1,0 +1,284 @@
+/* 胶囊右侧的模型入口：像 ChatGPT 的模型名按钮，无边框，悬停才浮出底色 */
+.chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border: none;
+  border-radius: 16px;
+  background-color: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 0.2s;
+
+  &:hover,
+  &.open {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* 菜单：更宽、更大圆角，容纳「名称 + 说明」两行 */
+.menu {
+  min-width: 288px;
+  padding: 6px;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.04),
+    0 2px 8px rgba(0, 0, 0, 0.06),
+    0 12px 32px rgba(0, 0, 0, 0.12);
+
+  [data-ds-dark-theme] & {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* 推理强度：标题右侧是当前档位，下面一条四档滑块 */
+.effort {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px 10px;
+}
+
+.effortHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.effortTitle {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.effortValue {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.range {
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--dsw-alias-brand-primary) 0 var(--fill, 0%),
+      var(--dsw-alias-border-l2) var(--fill, 0%) 100%
+    );
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border: none;
+    border-radius: 50%;
+    background: var(--dsw-static-neutral-bluish-00);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.08),
+      0 1px 3px rgba(0, 0, 0, 0.24);
+  }
+
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--dsw-alias-border-l2);
+  }
+
+  &::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--dsw-alias-brand-primary);
+  }
+
+  &::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: var(--dsw-static-neutral-bluish-00);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.08),
+      0 1px 3px rgba(0, 0, 0, 0.24);
+  }
+}
+
+/* 刻度文字：按手柄中心的可达范围摆位，左右两端与轨道端点对齐 */
+.ticks {
+  position: relative;
+  height: 16px;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  left: calc((100% - 16px) * var(--t, 0) + 8px);
+  transform: translateX(-50%);
+  color: var(--dsw-alias-label-caption);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.tickActive {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+/* 谷时徽标：只在确实便宜时出现，平时不占位置 */
+.offPeak {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: var(--dsw-static-green-100);
+  color: var(--dsw-static-green-900);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+
+  [data-ds-dark-theme] & {
+    background-color: rgba(34, 197, 94, 0.16);
+    color: var(--dsw-static-green-400);
+  }
+}
+
+/* 计费时段与价目：紧跟滑块，用一条分隔线与上方配置区分 */
+.billing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+}
+
+.billingHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.billingTitle {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.billingValue {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.billingSaving {
+  color: var(--dsw-static-green-900);
+
+  [data-ds-dark-theme] & {
+    color: var(--dsw-static-green-400);
+  }
+}
+
+.billingRule {
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.priceGrid {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px 14px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 行容器不参与布局，让三列与表头共用同一套列宽 */
+.priceRow {
+  display: contents;
+}
+
+.priceUnit,
+.priceHead {
+  color: var(--dsw-alias-label-caption);
+}
+
+.priceHead,
+.priceValue {
+  text-align: right;
+}
+
+.priceModel {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.priceModelActive {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.priceValue {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.priceValueActive {
+  color: var(--dsw-alias-label-primary);
+}

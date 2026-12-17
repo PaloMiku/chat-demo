@@ -1,0 +1,164 @@
+/* 一枚胶囊装下余额与临时聊天；桌面悬浮，移动端内嵌进顶栏 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 17px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+}
+
+.overlay {
+  position: absolute;
+  top: 13px;
+  right: 18px;
+  z-index: 20;
+}
+
+.inline {
+  flex-shrink: 0;
+}
+
+.segment {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+
+  svg {
+    flex-shrink: 0;
+    color: var(--dsw-alias-label-tertiary);
+  }
+}
+
+button.segment {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button.segment:hover,
+a.segment:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.balanceLabel {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.balanceValue {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.topUp {
+  border-left: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  color: var(--dsw-alias-brand-text);
+  font-weight: 500;
+
+  &:hover {
+    background-color: var(--dsw-alias-button-ghost-active-fill);
+    color: var(--dsw-alias-brand-text);
+  }
+}
+
+/* 临时聊天段：激活时整段染色，胶囊的 overflow 会把直角裁成圆弧 */
+.temporary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 12px;
+  border: none;
+  border-left: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  background-color: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:active {
+    transform: translateY(0.5px);
+  }
+}
+
+.temporaryActive {
+  background-color: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+
+  svg {
+    color: inherit;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-button-ghost-active-hover);
+    color: var(--dsw-alias-brand-text);
+  }
+}
+
+.spinner {
+  display: flex;
+  animation: topActionsSpin 0.9s linear infinite;
+}
+
+@keyframes topActionsSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 宽度不够时先省掉「余额」两个字，金额与充值仍完整 */
+@media (max-width: 1040px) {
+  .balanceLabel {
+    display: none;
+  }
+}
+
+/* 移动端：胶囊进顶栏后收掉全部文字，只留钱包 + 金额 + 临时聊天图标 */
+@media not all and (min-width: 768px) {
+  .overlay {
+    display: none;
+  }
+
+  .balanceLabel,
+  .topUp,
+  .temporaryLabel {
+    display: none;
+  }
+
+  .segment {
+    padding: 0 8px;
+  }
+
+  .temporary {
+    padding: 0 9px;
+  }
+}
